@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Happy 21st Birthday!</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --color-main: #8ccbe6;      
+            --color-glow: #00f0ff;      
+            --color-light: #dbeeff;     
+            --color-dark: #6eb0cb;      
+            --color-white: #ffffff;     
+            --color-text: #3a4a5a;      
+            --color-accent: #ff4785;    
+            --color-gold: #ffd700;      
+            --color-banner: #ffde59;    
+            --color-banner-glow: rgba(255, 222, 89, 0.9);
+            
+            --env-bg: #a88b6b;       
+            --env-lid: #ebd5b3;      
+            --env-side: #e0c7a5;     
+            --env-bottom: #d6ba94;   
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--color-light);
+            font-family: 'DotGothic16', sans-serif;
+            color: var(--color-text); text-align: center; overflow: hidden;
+            touch-action: none; position: relative;
+        }
+
+        /* --- 背景・エフェクト --- */
+        #mesh-background {
+            position: absolute; inset: 0; z-index: 1;
+            background: radial-gradient(circle at 50% 50%, rgba(255,255,255,1) 0%, rgba(219,238,255,0) 60%), linear-gradient(135deg, #f0f8ff 0%, #b8e2f8 100%);
+        }
+        #sunburst {
+            position: absolute; top: 50%; left: 50%; width: 200vmax; height: 200vmax;
+            background: repeating-conic-gradient(rgba(255, 255, 255, 0.6) 0 15deg, transparent 15deg 30deg);
+            transform: translate(-50%, -50%); animation: spin 15s linear infinite;
+            opacity: 0; z-index: 3; pointer-events: none; transition: opacity 1s ease;
+        }
+        #sunburst.show { opacity: 1; }
+        @keyframes spin { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        #starfield { position: absolute; inset: 0; z-index: 4; }
+        #flash-overlay {
+            position: absolute; inset: 0; background-color: #fff; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.8s ease-out;
+        }
+        #flash-overlay.flash { opacity: 1; transition: none; }
+        .crt-overlay {
+            position: absolute; inset: 0; z-index: 999; pointer-events: none;
+            background: linear-gradient(rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.05) 50%); background-size: 100% 4px;
+            box-shadow: inset 0 0 60px rgba(100, 150, 200, 0.4); 
+        }
+
+        /* --- お祝いバナー --- */
+        #banner {
+            position: absolute; top: 10%; left: 50%; transform: translateX(-50%) scale(0);
+            z-index: 30; opacity: 0; color: var(--color-banner); font-size: 2.8rem; white-space: nowrap; font-weight: bold;
+            -webkit-text-stroke: 2px var(--color-white);
+            text-shadow: 3px 3px 0px rgba(100, 150, 200, 0.4), 0 0 15px var(--color-banner-glow);
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease;
+            animation: pulseBanner 1.5s infinite alternate;
+        }
+        #banner.show { transform: translateX(-50%) scale(1); opacity: 1; }
+        @keyframes pulseBanner { 0% { filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.4)); } 100% { filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.8)); } }
+
+        /* --- 共通クラス --- */
+        .hide { opacity: 0; pointer-events: none; }
+        .gone { display: none !important; }
+
+        /* --- 1. プレゼント箱エリア --- */
+        #present-area {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center; z-index: 20; width: 100%; transition: opacity 1s ease 1s; 
+        }
+        .tap-text { 
+            font-size: 1.2em; color: var(--color-main); margin-bottom: 10px; font-weight: bold;
+            text-shadow: 2px 2px 0px var(--color-white), 0 0 10px var(--color-glow); animation: float 2s infinite ease-in-out;
+        }
+        .arrow-up { 
+            font-size: 2em; color: var(--color-accent); animation: arrowBounce 1s steps(2, end) infinite; text-shadow: 2px 2px 0px var(--color-white);
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes arrowBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        
+        #present-wrapper {
+            position: relative; width: 150px; height: 160px; cursor: grab; user-select: none; -webkit-tap-highlight-color: transparent;
+            transition: transform 0.1s ease; filter: drop-shadow(0 0 20px rgba(0, 240, 255, 0.6)); animation: glowBox 2s infinite alternate;
+        }
+        @keyframes glowBox { 0% { filter: drop-shadow(0 0 15px rgba(0, 240, 255, 0.5)); } 100% { filter: drop-shadow(0 0 35px rgba(0, 240, 255, 1)); } }
+        
+        .present-base {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 130px; height: 110px; background-color: var(--color-main); 
+            border: 4px solid var(--color-white); box-shadow: inset -6px -6px 0px rgba(0,0,0,0.1);
+        }
+        .present-base::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 25px; height: 100%; background-color: var(--color-white); }
+        .present-base::after { content: ''; position: absolute; top: 50%; left: 0; transform: translateY(-50%); width: 100%; height: 25px; background-color: var(--color-white); }
+        
+        #present-lid-group { position: absolute; bottom: 105px; left: 50%; transform: translateX(-50%); width: 150px; height: 60px; z-index: 2; }
+        .present-lid {
+            position: absolute; bottom: 0; left: 0; width: 142px; height: 35px; background-color: var(--color-main); border: 4px solid var(--color-white); 
+            box-shadow: 0 8px 0px rgba(0,0,0,0.15), inset -4px -4px 0px rgba(0,0,0,0.1);
+        }
+        .present-lid::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 25px; height: 100%; background-color: var(--color-white); }
+        .bow { position: absolute; bottom: 35px; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; gap: 4px; width: 60px; z-index: 3; }
+        .bow-left, .bow-right { width: 25px; height: 20px; background-color: var(--color-white); border: 4px solid var(--color-main); }
+        .bow-left { box-shadow: inset 2px 2px 0px rgba(0,0,0,0.05); }
+        .bow-right { box-shadow: inset -2px 2px 0px rgba(0,0,0,0.05); }
+
+        /* --- 2. RPGコンテナ --- */
+        #rpg-container {
+            position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%) scale(0) rotate(-5deg);
+            opacity: 0; z-index: 10; width: 90vw; max-width: 380px; filter: drop-shadow(0 0 20px rgba(140,203,230,0.8));
+        }
+        #rpg-container.animating { transition: transform 1s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease; }
+        
+        .photo-frame {
+            width: calc(100% - 12px); height: 240px; margin: 0 auto 15px auto; background-color: var(--color-white); position: relative;
+            border: 6px solid var(--color-white); outline: 4px solid var(--color-main); display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .photo-frame img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; filter: contrast(1.1) brightness(1.05); transition: opacity 0.3s ease; }
+        
+        .rpg-window {
+            background-color: rgba(255, 255, 255, 0.95); color: var(--color-text); border: 6px solid var(--color-white); outline: 4px solid var(--color-main);
+            box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.2); padding: 15px 20px; font-size: 1.15rem; text-align: left; min-height: 140px; box-sizing: border-box; position: relative; line-height: 1.8; font-weight: bold;
+        }
+        .rpg-menu { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; }
+        .menu-item { display: flex; align-items: center; cursor: pointer; padding: 5px 10px; margin-left: -10px; border-radius: 4px; transition: all 0.2s ease; font-weight: bold; }
+        .menu-item:hover, .menu-item.active { background: linear-gradient(90deg, rgba(0,240,255,0.4), transparent); transform: scale(1.05) translateX(5px); text-shadow: 0 0 10px var(--color-glow); }
+        .cursor { color: var(--color-accent); margin-right: 10px; animation: blinkCursor 1s steps(2, start) infinite; text-shadow: 0 0 8px var(--color-accent); }
+        @keyframes blinkCursor { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+        
+        #rpg-dialog { display: none; flex-direction: column; justify-content: space-between; height: 100%; min-height: 100px; }
+        #dialog-text { margin-bottom: 15px; }
+        .type-cursor { display: inline-block; width: 10px; height: 1.2em; background-color: var(--color-main); animation: blinkCursor 0.8s steps(2, start) infinite; vertical-align: bottom; margin-left: 2px; }
+        .dialog-next { text-align: right; cursor: pointer; color: var(--color-accent); font-size: 1.3rem; margin-top: 10px; transition: transform 0.2s; animation: floatX 1s steps(2, start) infinite; }
+        .dialog-next:active { transform: scale(0.9); }
+        @keyframes floatX { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
+
+
+        /* =========================================
+           3. ドット絵風・クラフト紙封筒（上枠線の修正版）
+           ========================================= */
+        #envelope-area {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center; z-index: 25; width: 100%;
+            transition: opacity 0.5s ease;
+        }
+        
+        #envelope-wrapper {
+            position: relative; width: 240px; height: 160px; cursor: grab; user-select: none; -webkit-tap-highlight-color: transparent;
+            background-color: var(--env-bg); 
+            border: 6px solid var(--color-text);
+            box-sizing: border-box;
+            box-shadow: 8px 8px 0px rgba(100, 150, 200, 0.4); 
+            transition: transform 0.1s ease;
+            perspective: 800px;
+        }
+
+        .env-body {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            overflow: hidden;
+        }
+        .env-flap-left {
+            position: absolute; width: 160px; height: 160px; left: -80px; top: -6px; 
+            background: var(--env-side); border: 6px solid var(--color-text);
+            transform: rotate(45deg); box-sizing: border-box;
+        }
+        .env-flap-right {
+            position: absolute; width: 160px; height: 160px; right: -80px; top: -6px;
+            background: var(--env-side); border: 6px solid var(--color-text);
+            transform: rotate(45deg); box-sizing: border-box;
+        }
+        .env-flap-bottom {
+            position: absolute; width: 160px; height: 160px; left: 34px; bottom: -80px;
+            background: var(--env-bottom); border: 6px solid var(--color-text);
+            transform: rotate(45deg); box-sizing: border-box;
+        }
+
+        /* 蝶番になる上のフタ */
+        #env-lid-group {
+            position: absolute; 
+            top: -6px; left: -6px; 
+            width: 240px; height: 160px; 
+            z-index: 5;
+            transform-origin: top center;
+            transform-style: preserve-3d;
+        }
+        
+        .env-lid-wrapper {
+            position: absolute; top: 0; left: 0; width: 100%; height: 135px;
+            overflow: hidden;
+        }
+        
+        .env-lid {
+            position: absolute; width: 180px; height: 180px;
+            top: -90px; left: 24px;
+            background: var(--env-lid); border: 6px solid var(--color-text);
+            transform: rotate(45deg); box-sizing: border-box;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        /* 【NEW】閉じたときに上のフタのトップを囲むためのボーダーライン（上辺の黒枠） */
+        .env-top-border {
+            position: absolute; top: 0; left: 0; width: 100%; height: 6px;
+            background-color: var(--color-text);
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        /* ドット絵風シーリングワックス */
+        .wax-seal {
+            position: absolute; top: 105px; left: 50%; transform: translateX(-50%);
+            width: 40px; height: 40px;
+            background: var(--color-accent);
+            border: 6px solid var(--color-text);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--color-white); font-size: 20px; font-weight: bold;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            z-index: 7;
+        }
+        .wax-seal::after {
+            content: '♥'; text-shadow: 2px 2px 0px var(--color-text);
+        }
+
+        /* --- 4. 開封後の手紙本文 --- */
+        #letter-card {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -40%) scale(0);
+            width: 85vw; max-width: 400px; background-color: #fdfbf7; 
+            border: 6px solid var(--color-text);
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.2); padding: 30px 20px; z-index: 30; opacity: 0;
+            display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease;
+        }
+        #letter-card.open { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        .letter-content {
+            font-size: 1.15rem; color: var(--color-text); line-height: 2; text-align: left;
+            width: 100%; margin-bottom: 20px; font-weight: bold;
+        }
+        .close-letter-btn {
+            background-color: var(--color-accent); color: #fff; padding: 10px 25px; 
+            border: 4px solid var(--color-text);
+            font-weight: bold; cursor: pointer; box-shadow: 4px 4px 0 var(--color-text); transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .close-letter-btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 transparent; }
+    </style>
+</head>
+<body>
+
+    <!-- エフェクト群 -->
+    <div id="mesh-background"></div>
+    <div id="sunburst"></div>
+    <canvas id="starfield"></canvas>
+    <div id="flash-overlay"></div>
+    <div class="crt-overlay"></div>
+    <div id="banner">HAPPY BIRTHDAY 21!</div>
+
+    <!-- メインRPGコンテナ -->
+    <div id="rpg-container">
+        <div class="photo-frame">
+            <img id="main-image" src="主人公.jpg" alt="主人公">
+        </div>
+        <div class="rpg-window">
+            <div id="rpg-menu" class="rpg-menu">
+                <div class="menu-item" onclick="executeCommand('talk', event)"><span class="cursor">▷</span> 話す</div>
+                <div class="menu-item" onclick="executeCommand('photo', event)"><span class="cursor">▷</span> 写真を見る</div>
+                <div class="menu-item" onclick="executeCommand('message', event)"><span class="cursor">▷</span> メッセージを見る</div>
+                <div class="menu-item" onclick="executeCommand('tease', event)"><span class="cursor">▷</span> 煽る</div>
+            </div>
+            <div id="rpg-dialog">
+                <div id="dialog-text"></div>
+                <div class="dialog-next" onclick="backToMenu()">▼ もどる</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ミニゲーム：ドット絵風のクラフト紙手紙エリア -->
+    <div id="envelope-area" class="hide gone">
+        <div id="envelope-hint">
+            <div class="tap-text">上にスライドして開けてね！</div>
+            <div class="arrow-up">↑</div>
+        </div>
+        
+        <div id="envelope-wrapper">
+            <div class="env-body">
+                <div class="env-flap-left"></div>
+                <div class="env-flap-right"></div>
+                <div class="env-flap-bottom"></div>
+            </div>
+            <!-- めくれるフタとシーリングワックス -->
+            <div id="env-lid-group">
+                <!-- 【NEW】閉じたときに上辺をきれいに囲む黒いライン -->
+                <div class="env-top-border"></div>
+                <div class="env-lid-wrapper">
+                    <div class="env-lid"></div>
+                </div>
+                <div class="wax-seal"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 開封された手紙の本文 -->
+    <div id="letter-card">
+        <div class="letter-content">
+            誕生日おめでとう！祝２１歳！<br>
+            実習頑張ってますかー？て聞かなくてもまじめに頑張ってるの知ってるよ。<br>
+            ♡佑紀ちゃんのそんなところが大好き♡<br><br>
+            実習とおばあちゃんとの生活、残り１週間楽しんでおいで！<br>
+            素敵な1年になりますように :)<br>
+        </div>
+        <div class="close-letter-btn" onclick="closeLetter()">閉じる</div>
+    </div>
+
+    <!-- 最初のプレゼント箱 -->
+    <div id="present-area">
+        <div id="hint-container">
+            <div class="tap-text">上にスライドして開けてね！</div>
+            <div class="arrow-up">↑</div>
+        </div>
+        <div id="present-wrapper">
+            <div class="present-base" id="present-base"></div>
+            <div id="present-lid-group">
+                <div class="bow"><div class="bow-left"></div><div class="bow-right"></div></div>
+                <div class="present-lid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. ピクセルスターフィールド ---
+        const canvas = document.getElementById('starfield');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        for (let i = 0; i < 100; i++) {
+            stars.push({
+                x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                size: Math.random() > 0.8 ? 3 : 2, speed: Math.random() * 0.8 + 0.2, 
+                opacity: Math.random(), fadeDir: Math.random() > 0.5 ? 0.03 : -0.03
+            });
+        }
+        function drawStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            stars.forEach(star => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`; ctx.fillRect(star.x, star.y, star.size, star.size);
+                star.y -= star.speed; if (star.y < 0) { star.y = canvas.height; star.x = Math.random() * canvas.width; }
+                star.opacity += star.fadeDir; if (star.opacity > 1 || star.opacity < 0.1) star.fadeDir *= -1;
+            });
+            requestAnimationFrame(drawStars);
+        }
+        drawStars();
+
+        // --- 2. 最初のプレゼント箱のドラッグアクション ---
+        const presentWrapper = document.getElementById('present-wrapper');
+        const presentArea = document.getElementById('present-area');
+        const lidGroup = document.getElementById('present-lid-group');
+        const presentBase = document.getElementById('present-base');
+        const rpgContainer = document.getElementById('rpg-container');
+        const banner = document.getElementById('banner');
+        const sunburst = document.getElementById('sunburst');
+        const flashOverlay = document.getElementById('flash-overlay');
+
+        let isDragging = false, startY = 0, currentY = 0;
+        const THRESHOLD = -150; 
+
+        presentWrapper.addEventListener('mousedown', startDrag); window.addEventListener('mousemove', duringDrag); window.addEventListener('mouseup', endDrag);
+        presentWrapper.addEventListener('touchstart', startDrag, { passive: false }); window.addEventListener('touchmove', duringDrag, { passive: false }); window.addEventListener('touchend', endDrag);
+
+        function startDrag(e) {
+            isDragging = true; startY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            rpgContainer.classList.remove('animating'); lidGroup.style.transition = presentBase.style.transition = presentWrapper.style.transition = 'none';
+        }
+        function duringDrag(e) {
+            if (!isDragging) return;
+            currentY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY; let diffY = currentY - startY; if (diffY > 0) diffY = 0;
+            let progress = Math.min(Math.abs(diffY) / Math.abs(THRESHOLD), 1);
+            let wobble = Math.sin(progress * Math.PI * 6) * 5; presentWrapper.style.transform = `rotate(${wobble}deg)`;
+            lidGroup.style.transform = `translate(-50%, ${diffY}px)`;
+            let scale = progress * 0.5; let yOffset = -50 - (progress * 10); 
+            rpgContainer.style.transform = `translate(-50%, ${yOffset}%) scale(${scale})`; rpgContainer.style.opacity = progress; presentBase.style.opacity = 1 - (progress * 0.8); 
+        }
+        function endDrag(e) {
+            if (!isDragging) return;
+            isDragging = false; let diffY = currentY - startY;
+            rpgContainer.classList.add('animating'); presentWrapper.style.transform = `rotate(0deg)`; 
+            lidGroup.style.transition = presentBase.style.transition = 'all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55)';
+            if (diffY <= THRESHOLD) { openPresent(); } else {
+                lidGroup.style.transform = 'translate(-50%, 0px)'; rpgContainer.style.transform = `translate(-50%, -50%) scale(0)`; rpgContainer.style.opacity = 0; presentBase.style.opacity = 1;
+            }
+        }
+
+        function openPresent() {
+            flashOverlay.classList.add('flash'); setTimeout(() => { flashOverlay.classList.remove('flash'); }, 50);
+            sunburst.classList.add('show');
+            lidGroup.style.transform = `translate(-50%, -100vh) rotate(25deg)`; document.getElementById('hint-container').style.opacity = '0'; presentArea.classList.add('hide');
+            rpgContainer.style.transform = `translate(-50%, -50%) scale(1) rotate(0deg)`; rpgContainer.style.opacity = 1;
+            setTimeout(() => { banner.classList.add('show'); }, 300);
+
+            // 【変更】時間を4500から2000に、量を15から5に減らしました
+            var duration = 2000; var end = Date.now() + duration;
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 80, origin: { x: 0, y: 0.6 }, colors: ['#00f0ff', '#ffffff', '#ff4785', '#ffd700', '#8ccbe6'], shapes: ['star', 'square'], gravity: 0.8 });
+                confetti({ particleCount: 5, angle: 120, spread: 80, origin: { x: 1, y: 0.6 }, colors: ['#00f0ff', '#ffffff', '#ff4785', '#ffd700', '#8ccbe6'], shapes: ['star', 'square'], gravity: 0.8 });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+            setTimeout(() => { presentArea.classList.add('gone'); }, 1500);
+        }
+
+        // --- 3. RPGデータ設定（ランダム対応） ---
+        const talkList = [
+            "俺の誕生日まであと１２８日！",
+            "お腹すいたなぁ",
+            "今はカレーか唐揚げが食べたい気分だ",
+            "どちらかと言えばがっつりいきたいかも",
+            "誕生日おめでとう！今年は家族に直接祝ってもらえてよかったね",
+            "\\\\\\本日の主役：久米佑紀///",
+            "そういえば空港で久米さんて人が呼び出されてた",
+            "２１歳どうなりたい？俺はレベル２１になりたいなぁ"
+        ];
+
+        const photoList = [
+            { src: "初対面.jpg", text: "「りむの友達のハルキ/ユウキです」て自己紹介し合ったの覚えてる？笑" },
+            { src: "金峰山.jpg", text: "２０歳登山デート。聞いたことない笑　このときに俺はこの人に告白するて決めました" },
+            { src: "付き合った.jpg", text: "本当は３日前の桜を見るデートの時に告白したかったんだけど、ちきりました。実際告白するときもタイミング悪すぎたね笑　次はロマンチックに決めるぜ" },
+            { src: "ラウワン.jpg", text: "この日初めて佑紀ちゃんが漢方派て知りました。おで、漢方飲んだことないよ" },
+            { src: "カレー.jpg", text: "初佑紀家！カレー美味かった！" },
+            { src: "麻婆.jpg", text: "麻婆豆腐はね、山椒が多ければ多いほど美味しんだよ！初ハグ～" },
+            { src: "ハンバーグ.jpg", text: "ランキングを付けるとしたらハンバーグが１番美味かった。(もちろん全部おいしいよ‼)" },
+            { src: "餃子.jpg", text: "羽のクオリティーは餃子屋にも負けません。片栗粉と小麦粉を混ぜよう。初ちゅ～。覚えててなんかごめん。" },
+            { src: "大観峰.jpg", text: "山の迫力、木々の立体感、空気、超最高でした...!　次はバラのトンネルが満開の時期に行こうね！" },
+            { src: "沖縄土産.jpg", text: "沖縄土産ありがとう！台湾土産待っててね～" },
+            { src: "スシロー.jpg", text: "佑紀ちゃんの写真史上一番好き(もちろん全部かわいいよ‼)" },
+            { src: "すっぴん.jpg", text: "初めてすっぴんで会ってくれたね！うれしかったよ～" },
+            { src: "マッチョ.jpg", text: "この100均の上位互換みたいな店いいよね。なんかめっちゃ楽しかった笑　 ※帰ったらサボテンの水やり忘れずに！" },
+            { src: "グラタン.jpg", text: "1位はハンバーグかグラタンかで迷いました。早くあの皿使ってなんか作ろ！" },
+            { src: "二か月.jpg", text: "二か月記念日～☆彡" },
+            { src: "唐揚げ.jpg", text: "食トレ頑張ったね笑　次はしょうゆ味だな。" },
+            { src: "芋と野菜炒め.jpg", text: "あの野菜炒めもう一回食べたいけど、味付けが定量化されてないので思い出せないのがきついです..." },
+            { src: "バックナンバー.jpg", text: "まさか佑紀ちゃんとライブに行けるなんて～、幸せでしたよ" },
+            { src: "やらかし.jpg", text: "遅刻ばっかりしてごめんなさい！！！俺が迷惑かけたのに俺の話をずっと聞いてくれてありがとう。" },
+            { src: "三か月.jpg", text: "三か月記念日～☆彡" },
+            { src: "みそしる.jpg", text: "豆腐とわかめの味噌汁飲みたいて言ったら作ってくれてたのが幸せすぎた朝" },
+            { src: "かき氷.jpg", text: "初ふわふわかき氷！マンゴー贅沢すぎた！アサイー工房まだですか笑笑" },
+        ];
+
+       // --- 4. コマンド処理 ---
+        // --- 4. コマンド処理 ---
+        const menuArea = document.getElementById('rpg-menu');
+        const dialogArea = document.getElementById('rpg-dialog');
+        const dialogText = document.getElementById('dialog-text');
+        const mainImage = document.getElementById('main-image');
+        let typeInterval; 
+
+        // 写真を順番に表示するための変数
+        let photoIndex = 0;
+
+        function getRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+        function executeCommand(action, event) {
+            const rect = event.target.getBoundingClientRect();
+            confetti({
+                particleCount: 8, spread: 40, origin: { x: (rect.left + rect.width/2)/window.innerWidth, y: (rect.top + rect.height/2)/window.innerHeight },
+                colors: ['#00f0ff', '#ff4785', '#ffffff'], shapes: ['square'], gravity: 0.5, ticks: 60, zIndex: 100
+            });
+
+            if (action === 'message') {
+                startEnvelopeGame();
+                return;
+            }
+
+            menuArea.style.display = 'none';
+            dialogArea.style.display = 'flex';
+            
+            let targetText = "";
+            let targetImage = "";
+
+            if (action === 'talk') {
+                targetText = getRandom(talkList); 
+                targetImage = "主人公.jpg"; // ファイル名を「主人公.jpg」に統一
+            } else if (action === 'photo') {
+                const currentPhoto = photoList[photoIndex]; 
+                targetText = currentPhoto.text;
+                targetImage = currentPhoto.src;
+                // 写真の順番を1つ進める（最後までいったら最初に戻る）
+                photoIndex = (photoIndex + 1) % photoList.length;
+            } else if (action === 'tease') {
+                targetText = "べろべろばぁっ"; 
+                targetImage = "べろ.jpg"; // ファイル名を「主人公.jpg」に統一
+            }
+
+            if(mainImage.getAttribute('src') !== targetImage) {
+                mainImage.style.opacity = '0'; 
+                setTimeout(() => { mainImage.src = targetImage; mainImage.style.opacity = '1'; }, 300);
+            }
+
+            dialogText.innerHTML = '';
+            clearInterval(typeInterval); 
+            
+            // 【重要】絵文字（😝）が途中でちぎれてフリーズするのを防ぐため、配列化して安全に処理する
+            const textArray = Array.from(targetText);
+            let i = 0;
+            
+            typeInterval = setInterval(() => {
+                if (i < textArray.length) {
+                    dialogText.innerHTML = textArray.slice(0, i + 1).join('') + '<span class="type-cursor"></span>';
+                    i++;
+                } else {
+                    clearInterval(typeInterval);
+                }
+            }, 50); 
+        }
+
+        function backToMenu() {
+            clearInterval(typeInterval); 
+            dialogArea.style.display = 'none';
+            menuArea.style.display = 'flex';
+
+            // メニューに戻った時に、確実に「主人公.jpg」に戻す
+            if(mainImage.getAttribute('src') !== '主人公.jpg') {
+                mainImage.style.opacity = '0';
+                setTimeout(() => { mainImage.src = '主人公.jpg'; mainImage.style.opacity = '1'; }, 300);
+            }
+        }
+
+        const menuItems = document.querySelectorAll('.menu-item');
+        menuItems.forEach(item => {
+            item.addEventListener('touchstart', () => {
+                menuItems.forEach(i => i.classList.remove('active')); item.classList.add('active');
+            });
+        });
+
+        // --- 5. メッセージを見る（封筒のめくれるアニメーション＋上枠線付き） ---
+        const envelopeArea = document.getElementById('envelope-area');
+        const envelopeWrapper = document.getElementById('envelope-wrapper');
+        const envLidGroup = document.getElementById('env-lid-group');
+        const letterCard = document.getElementById('letter-card');
+        
+        let isEnvDragging = false, envStartY = 0, envCurrentY = 0;
+        const ENV_THRESHOLD = -100;
+
+        function startEnvelopeGame() {
+            rpgContainer.style.opacity = 0;
+            setTimeout(() => {
+                rpgContainer.classList.add('hide');
+                envelopeArea.classList.remove('gone');
+                envelopeArea.classList.remove('hide');
+            }, 500);
+        }
+
+        envelopeWrapper.addEventListener('mousedown', startEnvDrag); window.addEventListener('mousemove', duringEnvDrag); window.addEventListener('mouseup', endEnvDrag);
+        envelopeWrapper.addEventListener('touchstart', startEnvDrag, { passive: false }); window.addEventListener('touchmove', duringEnvDrag, { passive: false }); window.addEventListener('touchend', endEnvDrag);
+
+        function startEnvDrag(e) {
+            isEnvDragging = true; envStartY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            envLidGroup.style.transition = 'none';
+        }
+        
+        function duringEnvDrag(e) {
+            if (!isEnvDragging) return;
+            envCurrentY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+            let diffY = envCurrentY - envStartY; if (diffY > 0) diffY = 0;
+            
+            let progress = Math.min(Math.abs(diffY) / Math.abs(ENV_THRESHOLD), 1);
+            envLidGroup.style.transform = `rotateX(${progress * 180}deg)`;
+        }
+        
+        function endEnvDrag(e) {
+            if (!isEnvDragging) return;
+            isEnvDragging = false; let diffY = envCurrentY - envStartY;
+            envLidGroup.style.transition = 'transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55)';
+            
+            if (diffY <= ENV_THRESHOLD) {
+                envLidGroup.style.transform = `rotateX(180deg)`;
+                document.getElementById('envelope-hint').style.opacity = '0';
+                
+                setTimeout(() => {
+                    envelopeArea.classList.add('hide');
+                    letterCard.classList.add('open');
+                    confetti({ particleCount: 30, spread: 60, origin: { y: 0.7 }, colors: ['#ff4785', '#ffffff'], shapes: ['square'] });
+                }, 300);
+            } else {
+                envLidGroup.style.transform = 'rotateX(0deg)';
+            }
+        }
+
+        function closeLetter() {
+            letterCard.classList.remove('open');
+            setTimeout(() => {
+                envelopeArea.classList.add('gone');
+                envLidGroup.style.transform = 'rotateX(0deg)';
+                document.getElementById('envelope-hint').style.opacity = '1';
+                
+                rpgContainer.classList.remove('hide');
+                setTimeout(() => { rpgContainer.style.opacity = 1; }, 50);
+            }, 500);
+        }
+    </script>
+</body>
+</html>
